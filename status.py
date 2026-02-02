@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+from datetime import datetime
 from random import random
+import time
 import gi, os
 gi.require_version('Gtk', '3.0')
 gi.require_version('AppIndicator3', '0.1')
@@ -7,7 +9,7 @@ from gi.repository import Gtk, GLib, AppIndicator3
 from PIL import Image, ImageDraw
 import requests, json
 
-CAR_NUMBER = "E22"  # Example car number, replace with actual if needed
+TEAM_NUMBER = "4117"  # Example car number, replace with actual if needed
 
 print("Starting website status indicator...")
 # Use a fixed icon path in your home directory
@@ -30,7 +32,7 @@ menu = Gtk.Menu()
 labels = {}
 indicator.set_menu(menu)
 status_list = {}
-selected_status = "status_el"
+selected_status = "tis_fse_accucheck"
 
 
 def make_icon(color):
@@ -51,14 +53,16 @@ def check_website():
     global status_list
     try:
         print("\n\n\nChecking website status...")
-        r = requests.get("https://portal.fsczech.cz/api/tis-data")
-        jsondata = json.loads(r.text)
-        for item in jsondata["electric"]:
-            if item["number"] != CAR_NUMBER:
+        fe_typo_user = "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpZGVudGlmaWVyIjoiZDc5NTNlOGM0ZTliYWIxOWFkODJmN2FiMDc1NTczNzAiLCJ0aW1lIjoiMjAyNS0wOC0xOVQwOToxMToxNSswMjowMCIsInNjb3BlIjp7ImRvbWFpbiI6Ind3dy5mb3JtdWxhc3R1ZGVudC5kZSIsImhvc3RPbmx5Ijp0cnVlLCJwYXRoIjoiLyJ9fQ.QHyjaPHtZQFzVd-HEj22xptoZckT3KE2LID0pM4TBHw"
+        r = requests.get("https://www.formulastudent.de/index.php?fsgeID=user_fsgevents_ajax&hash=db3e5897f13cdcd71891cee6d0a084a1&action=technical_inspection_status_overview_getupdate&tstamp=&no_cache=1", headers = {"User-Agent": "Mozilla/5.0", "X-Requested-With": "XMLHttpRequest"}, cookies={"fe_typo_user": fe_typo_user})
+        jsondata = json.loads(r.text)["data"]
+        for key, item in jsondata["teams"].items():
+            if key != TEAM_NUMBER:
                 continue
 
+            print(f"All status items: {item}")
             for key,value in item.items():
-                if "status" in key:
+                if "tis" in key:
                     status_list[key] = value
 
                 if key in labels:
@@ -68,20 +72,22 @@ def check_website():
             print(f"Selected status: {selected_status}")
             print(f"Current status: {item[selected_status]}")
 
-            state = item[selected_status]
-            if "Finished Successfully" in state:
-                make_icon((0,255,0,255))  # Green
-            elif "Invited" in state:
-                make_icon((255, 165, 0, 255))  # Orange
-            elif "Accepted" in state:
-                make_icon((0, 0, 255, 255))    # Blue
-            elif "Failed" in state:
+            state = str(item[selected_status])
+            print(state)
+
+            if state == "1":
+                if "tis_fsd_brake" in selected_status:
+                    make_icon((255, 255, 0, 255))
+                else:
+                    make_icon((0,255,0,255))  # Green
+            elif state == "0":
                 make_icon((255,0,0,255))  # Red
-            elif "Applied" in state:
-                make_icon((128, 0, 128, 255))  # Purple
+            elif state == "2":
+                make_icon((0,255,0,255))  # Green
             else:
                 make_icon((128,128,128,255))  # Gray
-    except:
+    except Exception as e:
+        print("Error checking website, using default icon. Error:", e)
         make_icon((128,128,128,255))  # Gray
 
     indicator.set_icon_full(ICON_PATH, "Website Status Indicator")
